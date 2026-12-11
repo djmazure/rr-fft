@@ -1,0 +1,82 @@
+# SPDX-FileCopyrightText: 2026 Daniel J. Mazure
+# SPDX-License-Identifier: MIT
+# rr_fft — pipelined streaming FFT/IFFT.
+#
+# This repo is the source of the routertl/fft package. Contract-first:
+# bit-exact to the fixed-point oracle in model/ (the arithmetic spec) in
+# the tested configurations (see FDD.md, Verification), and within 1 LSB
+# (scaled, config 0x156) and 3 LSB (unscaled, config 0xB1) of the Xilinx
+# xfft v9.1 C model on the test corpus. Post-synthesis on
+# xczu5cg-2: DSP 44, one RAMB36, about 1800 LUT per build variant. Routed
+# out of context at 375 MHz, every build target: docs/timing/routed_ooc.json.
+#
+# Two build variants via the G_HAS_SCALING top generic (xfft
+# C_HAS_SCALING analog): scaled (runtime schedule, 24-bit out, wrap) and
+# unscaled (bit growth to 33-bit out on the oracle-proven width plan).
+# rr_fft_xfft_shim is an xfft v9.1 port-map adapter for both, for designs
+# that tolerate its differences (FDD.md, Known limitations).
+#
+# G_TWIDDLE_ROM_STYLE (both tops): "distributed" (default, twiddle ROMs
+# in LUTs) or "block" (the first pair's 192-word twiddle ROM in 2 RAMB18,
+# about 175 logic LUT fewer, same output and latency).
+#
+# v0.3.1: RTL in the RouteRTL VHDL style, lint profile
+# routertl-vhdl-strict-provisional. Port names of rr_fft_top and
+# rr_fft_xfft_shim are upper case (ACLK, ARESETN, S_AXIS_DATA_TDATA, ...);
+# names, widths, order and generics are otherwise unchanged and VHDL binds
+# an instance written with the xfft lower-case names as before. Output
+# stream cycle-identical to v0.3.0.
+#
+# v0.3.2: keep_hierarchy on each rr_fft_sdf_pair instance of rr_fft_top.
+# Vivado 2025.2 with default flattening produced a netlist that differs
+# from the RTL when two adjacent stage pairs share one flattened scope.
+# RTL behaviour unchanged.
+#
+# v0.3.3: FDD machine block refreshed. RTL, tests and documentation prose
+# are those of v0.3.2.
+#
+# v0.3.4: ff cap of the default resource entry 2120 -> 2200. keep_hierarchy
+# keeps the pair-boundary data registers out of the DSP A/B stages (the
+# zero gate of the short adder input) and keeps the configuration
+# registers of every pair: +466 FF unscaled, +303 scaled at synthesis
+# (Vivado 2025.2). RTL unchanged; routed timing record refreshed.
+
+name: fft
+namespace: routertl
+version: "0.3.5"
+description: Pipelined streaming FFT/IFFT (radix-2^2 SDF, 256-pt/24-bit, scaled + unscaled builds, xfft v9.1 port-map shim), bit-exact to its fixed-point oracle in the tested configurations.
+license: MIT
+library: rr_fft
+language: vhdl
+
+hdl:
+  library: rr_fft
+  language: vhdl
+  top_module: rr_fft_top
+  top_sim: rr_fft_top
+  files:
+    - rtl/rr_fft_pkg.vhd
+    - rtl/rr_fft_sdf_pair.vhd
+    - rtl/rr_fft_reorder.vhd
+    - rtl/rr_fft_top.vhd
+    - rtl/rr_fft_xfft_shim.vhd
+
+paths:
+  sources: rtl
+
+synthesis:
+  mode: rtl
+  sources:
+    - rtl/rr_fft_pkg.vhd
+    - rtl/rr_fft_sdf_pair.vhd
+    - rtl/rr_fft_reorder.vhd
+    - rtl/rr_fft_top.vhd
+    - rtl/rr_fft_xfft_shim.vhd
+
+requirements: requirements.yml
+
+# The cocotb tests live under sim/cocotb/tests; `rr sim coverage-map` and
+# `rr contract report` read the @requires tests from there.
+build:
+  simulation:
+    test_dir: sim/cocotb/tests
