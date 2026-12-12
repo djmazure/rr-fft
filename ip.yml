@@ -43,7 +43,7 @@
 
 name: fft
 namespace: routertl
-version: "0.3.5"
+version: "0.3.6"
 description: Pipelined streaming FFT/IFFT (radix-2^2 SDF, 256-pt/24-bit, scaled + unscaled builds, xfft v9.1 port-map shim), bit-exact to its fixed-point oracle in the tested configurations.
 license: MIT
 library: rr_fft
@@ -80,3 +80,14 @@ requirements: requirements.yml
 build:
   simulation:
     test_dir: sim/cocotb/tests
+
+# What the public repository holds beyond the IP itself (rr pkg manifest; TIC-P1.200).
+release:
+  docs: [docs/ARCHITECTURE.md, docs/feature-matrix.md, docs/timing]
+  models: [model]
+  extra:
+    - {path: .gitignore, reason: ignore rules of the public repository}
+    - {path: constraints, reason: timing constraints of the core}
+    - {path: demo, reason: the demonstration the README describes}
+    - {path: sim/goldens, reason: golden vectors the tests read}
+    - {path: targets, reason: build targets of the IP}
